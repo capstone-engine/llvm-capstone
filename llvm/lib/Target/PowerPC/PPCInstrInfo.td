@@ -733,7 +733,7 @@ def HasExtDiv : Predicate<"Subtarget->hasExtDiv()">,
 def IsISA2_06 : Predicate<"Subtarget->isISA2_06()">,
   AssemblerPredicate<(all_of FeatureBPERMD), "bpermd">;
 def IsISA2_07 : Predicate<"Subtarget->isISA2_07()">,
-  AssemblerPredicate<(all_of FeatureExtDiv), "extdiv">;
+  AssemblerPredicate<(all_of FeatureISA2_07), "isa2_07">;
 def IsISA3_0 : Predicate<"Subtarget->isISA3_0()">,
   AssemblerPredicate<(all_of FeatureISA2_06), "isa2_06">;
 def HasFPU : Predicate<"Subtarget->hasFPU()">,
@@ -4835,6 +4835,15 @@ let PPC970_Unit = 7, isBranch = 1, hasSideEffects = 0 in {
     def gBCCTRL : XLForm_2<19, 528, 1, (outs),
                            (ins u5imm:$BO, crbitrc:$BI, i32imm:$BH),
                            "bcctrl $BO, $BI, $BH", IIC_BrB, []>;
+  let Predicates = [IsISA2_07], Uses = [TAR], isIndirectBranch = 1 in {
+    def gBCTAR : XLForm_2<19, 560, 0, (outs),
+                          (ins u5imm:$BO, crbitrc:$BI, u2imm:$BH),
+                          "bctar $BO, $BI, $BH", IIC_BrB, []>;
+    let Defs = [LR], isCall = 1 in
+      def gBCTARL : XLForm_2<19, 560, 1, (outs),
+                             (ins u5imm:$BO, crbitrc:$BI, u2imm:$BH),
+                             "bctarl $BO, $BI, $BH", IIC_BrB, []>;
+  }
 }
 
 multiclass BranchSimpleMnemonicAT<string pm, int at> {
@@ -4915,6 +4924,10 @@ def : InstAlias<"blr", (gBCLR 20, CR0LT, 0)>;
 def : InstAlias<"blrl", (gBCLRL 20, CR0LT, 0)>;
 def : InstAlias<"bctr", (gBCCTR 20, CR0LT, 0)>;
 def : InstAlias<"bctrl", (gBCCTRL 20, CR0LT, 0)>;
+let Predicates = [IsISA2_07] in {
+  def : InstAlias<"btar", (gBCTAR 20, CR0LT, 0)>;
+  def : InstAlias<"btarl", (gBCTARL 20, CR0LT, 0)>;
+}
 
 multiclass BranchExtendedMnemonicPM<string name, string pm, int bibo> {
   def : InstAlias<"b"#name#pm#" $cc, $dst",
