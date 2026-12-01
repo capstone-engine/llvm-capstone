@@ -280,6 +280,10 @@ def CTR8 : SPR<9, "ctr">, DwarfRegNum<[66, -2]> {
   let Aliases = [CTR];
 }
 
+def TAR : SPR<815, "tar"> {
+  let PositionOrder = 1;
+}
+
 // VRsave register
 def VRSAVE: SPR<256, "vrsave">, DwarfRegNum<[109]>;
 
