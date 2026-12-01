@@ -4835,6 +4835,7 @@ let PPC970_Unit = 7, isBranch = 1, hasSideEffects = 0 in {
     def gBCCTRL : XLForm_2<19, 528, 1, (outs),
                            (ins u5imm:$BO, crbitrc:$BI, i32imm:$BH),
                            "bcctrl $BO, $BI, $BH", IIC_BrB, []>;
+  // BEGIN Manual Capstone addition
   let Predicates = [IsISA2_07], Uses = [TAR], isIndirectBranch = 1 in {
     def gBCTAR : XLForm_2<19, 560, 0, (outs),
                           (ins u5imm:$BO, crbitrc:$BI, u2imm:$BH),
@@ -4844,6 +4845,7 @@ let PPC970_Unit = 7, isBranch = 1, hasSideEffects = 0 in {
                              (ins u5imm:$BO, crbitrc:$BI, u2imm:$BH),
                              "bctarl $BO, $BI, $BH", IIC_BrB, []>;
   }
+  // END Manual Capstone addition
 }
 
 multiclass BranchSimpleMnemonicAT<string pm, int at> {
