@@ -3435,3 +3435,6 @@ include "NanoMipsInstrInfo.td"
 // MT
 include "MipsMTInstrFormats.td"
 include "MipsMTInstrInfo.td"
+
+// Emotion Engine
+include "MipsEmotionEngineExtension.td"
