@@ -55,6 +55,9 @@ jobs:
           ref: auto-sync-18-base
 
       - name: Build LLVM llvm-tblgen
+        # SmallVector.h on auto-sync-18-base uses uint64_t without including <cstdint>.
+        env:
+          CXXFLAGS: -include cstdint
         run: |
           rm -rf build
           mkdir build
