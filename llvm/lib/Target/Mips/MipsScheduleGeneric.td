@@ -61,7 +61,15 @@ def : InstRW<[GenericWriteALU], (instrs PABSH, PABSW, PADDB, PADDH,
                                              PCPYUD, PEXCH, PEXCW, PEXEH,
                                              PEXEW, PEXT5, PEXTLB, PEXTLH,
                                              PEXTLW, PEXTUB, PEXTUH, PEXTUW,
-                                             PINTEH, PINTH, PLZCW)>;
+                                             PINTEH, PINTH, PLZCW, PMAXH,
+                                             PMAXW, PMINH, PMINW, PNOR, POR,
+                                             PPAC5, PPACB, PPACH, PPACW,
+                                             PREVH, PROT3W, PSLLH, PSLLVW,
+                                             PSLLW, PSRAH, PSRAVW, PSRAW,
+                                             PSRLH, PSRLVW, PSRLW, PSUBB,
+                                             PSUBH, PSUBSB, PSUBSH, PSUBSW,
+                                             PSUBUB, PSUBUH, PSUBUW, PSUBW,
+                                             PXOR, QFSRV)>;
 
 // MIPSR6
 // ======
@@ -180,7 +188,8 @@ def GenericWriteMove : SchedWriteRes<[GenericIssueALU]> { let Latency = 2; }
 def GenericWriteMul : SchedWriteRes<[GenericIssueMDU]> { let Latency = 4; }
 
 def : InstRW<[GenericWriteHILO], (instrs MADD, MADDU, MSUB, MSUBU, MADD1, MADDU1,
-                                         PMADDH)>;
+                                         PMADDH, PMADDUW, PMADDW, PMSUBH,
+                                         PMSUBW)>;
 
 def : InstRW<[GenericWriteHILO], (instrs PseudoMADD_MM, PseudoMADDU_MM,
                                   PseudoMSUB_MM, PseudoMSUBU_MM,
@@ -209,7 +218,7 @@ def : InstRW<[GenericWriteMDUtoGPR], (instrs MUL)>;
 
 // mult, multu
 def : InstRW<[GenericWriteMul], (instrs MULT, MULTu, MULT1, MULTU1, PHMADH,
-                                         PHMSBH)>;
+                                         PHMSBH, PMULTH, PMULTUW, PMULTW)>;
 
 // div, sdiv
 def : InstRW<[GenericWriteDIV], (instrs PseudoSDIV, SDIV, DIV1, PDIVBW,
@@ -288,9 +297,12 @@ def : InstRW<[GenericWriteDIV], (instrs DSDIV, PseudoDSDIV)>;
 def : InstRW<[GenericWriteDIVU], (instrs DUDIV, PseudoDUDIV)>;
 
 def : InstRW<[GenericWriteALULong], (instrs MFHI64, MFLO64, PseudoMFHI64, MFHI1, MFLO1, MFSA,
-                                     PseudoMFLO64, PseudoMTLOHI64)>;
+                                     PseudoMFLO64, PseudoMTLOHI64, PMFHI,
+                                     PMFHL_LH, PMFHL_LW, PMFHL_SH, PMFHL_SLW,
+                                     PMFHL_UW, PMFLO)>;
 
-def : InstRW<[GenericWriteMove], (instrs MTHI64, MTLO64, RDHWR64, MTHI1, MTLO1, MTSA, MTSAB, MTSAH)>;
+def : InstRW<[GenericWriteMove], (instrs MTHI64, MTLO64, RDHWR64, MTHI1, MTLO1, MTSA, MTSAB, MTSAH,
+                                  PMTHI, PMTHL_LW, PMTLO)>;
 
 // mov[zn]
 def : InstRW<[GenericWriteALU], (instrs MOVN_I_I64, MOVN_I64_I, MOVN_I64_I64,
@@ -815,7 +827,7 @@ def : InstRW<[GenericWriteLoad], (instrs LD, LL64, LLD, LWu, LB64, LBu64,
 def : InstRW<[GenericWriteLoad], (instrs LWL64, LWR64, LDL, LDR)>;
 
 def : InstRW<[GenericWriteStore], (instrs SD, SC64, SCD, SB64, SH64, SW64,
-                                   SWL64, SWR64)>;
+                                   SWL64, SWR64, SQ)>;
 
 def : InstRW<[GenericWriteStore], (instrs SDL, SDR)>;
 

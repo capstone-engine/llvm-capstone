@@ -43,6 +43,30 @@ class MMI_RS_RT_FM<bits<6> funct, bits<5> subop> : MMI_FM<funct, subop> {
   let Inst{15-11} = 0;
 }
 
+class MMI_RD_FM<bits<6> funct, bits<5> subop> : MMI_FM<funct, subop> {
+  let Inst{25-16} = 0;
+}
+
+class MMI_RS_FM<bits<6> funct, bits<5> subop> : MMI_FM<funct, subop> {
+  let Inst{20-11} = 0;
+}
+
+// Parallel shifts by an immediate: bits 10..6 hold the shift amount.
+class MMI_SA_FM<bits<6> funct> : StdArch {
+  bits<5> rt;
+  bits<5> rd;
+  bits<5> shamt;
+
+  bits<32> Inst;
+
+  let Inst{31-26} = 0x1c;
+  let Inst{25-21} = 0;
+  let Inst{20-16} = rt;
+  let Inst{15-11} = rd;
+  let Inst{10-6}  = shamt;
+  let Inst{5-0}   = funct;
+}
+
 class MMI_R2<string opstr> :
   InstSE<(outs GPR128EEOpnd:$rd), (ins GPR128EEOpnd:$rt),
          !strconcat(opstr, "\t$rd, $rt"), [], NoItinerary, FrmR, opstr> {
@@ -59,6 +83,28 @@ class MMI_R3<string opstr> :
 class MMI_R3_LO<string opstr> :
   InstSE<(outs GPR128EEOpnd:$rd), (ins GPR64Opnd:$rs, GPR64Opnd:$rt),
          !strconcat(opstr, "\t$rd, $rs, $rt"), [], NoItinerary, FrmR, opstr> {
+  let hasSideEffects = 0;
+}
+
+class MMI_SHIFT<string opstr> :
+  InstSE<(outs GPR128EEOpnd:$rd), (ins GPR128EEOpnd:$rt, uimm5:$shamt),
+         !strconcat(opstr, "\t$rd, $rt, $shamt"), [], NoItinerary, FrmR,
+         opstr> {
+  let hasSideEffects = 0;
+}
+
+class MMI_SHIFTV<string opstr> :
+  InstSE<(outs GPR128EEOpnd:$rd), (ins GPR128EEOpnd:$rt, GPR128EEOpnd:$rs),
+         !strconcat(opstr, "\t$rd, $rt, $rs"), [], NoItinerary, FrmR,
+         opstr> {
+  let hasSideEffects = 0;
+}
+
+// PMFHL.* rearrange the whole 128-bit HI and LO into rd.
+class MMI_PMFHL<string opstr> :
+  InstSE<(outs GPR128EEOpnd:$rd), (ins), !strconcat(opstr, "\t$rd"), [],
+         II_MFHI_MFLO, FrmR, opstr> {
+  let Uses = [HI0, LO0, HI1_EE, LO1_EE];
   let hasSideEffects = 0;
 }
 
@@ -202,15 +248,142 @@ let AdditionalPredicates = [NotInMicroMips] in {
               MMI_FM<0x09, 0x0a>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE {
     let hasSideEffects = 0;
   }
-  let Defs = [HI0, LO0, HI1_EE, LO1_EE], Uses = [HI0, LO0, HI1_EE, LO1_EE] in
+  let Defs = [HI0, LO0, HI1_EE, LO1_EE], Uses = [HI0, LO0, HI1_EE, LO1_EE] in {
   def PMADDH : MMI_R3<"pmaddh">, MMI_FM<0x09, 0x10>,
                ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMADDUW : MMI_R3<"pmadduw">, MMI_FM<0x29, 0x00>,
+                ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMADDW : MMI_R3<"pmaddw">, MMI_FM<0x09, 0x00>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  }
+  def PMAXH : MMI_R3<"pmaxh">, MMI_FM<0x08, 0x07>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMAXW : MMI_R3<"pmaxw">, MMI_FM<0x08, 0x03>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Uses = [HI0, HI1_EE], hasSideEffects = 0 in
+  def PMFHI : InstSE<(outs GPR128EEOpnd:$rd), (ins), "pmfhi\t$rd", [],
+                     II_MFHI_MFLO, FrmR, "pmfhi">,
+              MMI_RD_FM<0x09, 0x08>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMFHL_LH : MMI_PMFHL<"pmfhl.lh">, MMI_RD_FM<0x30, 0x03>,
+                 ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMFHL_LW : MMI_PMFHL<"pmfhl.lw">, MMI_RD_FM<0x30, 0x00>,
+                 ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMFHL_SH : MMI_PMFHL<"pmfhl.sh">, MMI_RD_FM<0x30, 0x04>,
+                 ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMFHL_SLW : MMI_PMFHL<"pmfhl.slw">, MMI_RD_FM<0x30, 0x02>,
+                  ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMFHL_UW : MMI_PMFHL<"pmfhl.uw">, MMI_RD_FM<0x30, 0x01>,
+                 ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Uses = [LO0, LO1_EE], hasSideEffects = 0 in
+  def PMFLO : InstSE<(outs GPR128EEOpnd:$rd), (ins), "pmflo\t$rd", [],
+                     II_MFHI_MFLO, FrmR, "pmflo">,
+              MMI_RD_FM<0x09, 0x09>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMINH : MMI_R3<"pminh">, MMI_FM<0x28, 0x07>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMINW : MMI_R3<"pminw">, MMI_FM<0x28, 0x03>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Defs = [HI0, LO0, HI1_EE, LO1_EE], Uses = [HI0, LO0, HI1_EE, LO1_EE] in {
+  def PMSUBH : MMI_R3<"pmsubh">, MMI_FM<0x09, 0x14>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMSUBW : MMI_R3<"pmsubw">, MMI_FM<0x09, 0x04>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  }
+  let Defs = [HI0, HI1_EE], hasSideEffects = 0 in
+  def PMTHI : InstSE<(outs), (ins GPR128EEOpnd:$rs), "pmthi\t$rs", [],
+                     II_MTHI_MTLO, FrmR, "pmthi">,
+              MMI_RS_FM<0x29, 0x08>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Writes words 0 and 2 of HI and LO, words 1 and 3 are not changed.
+  let Defs = [HI0, LO0, HI1_EE, LO1_EE], hasSideEffects = 0 in
+  def PMTHL_LW : InstSE<(outs), (ins GPR128EEOpnd:$rs), "pmthl.lw\t$rs", [],
+                        II_MTHI_MTLO, FrmR, "pmthl.lw">,
+                 MMI_RS_FM<0x31, 0x00>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Defs = [LO0, LO1_EE], hasSideEffects = 0 in
+  def PMTLO : InstSE<(outs), (ins GPR128EEOpnd:$rs), "pmtlo\t$rs", [],
+                     II_MTHI_MTLO, FrmR, "pmtlo">,
+              MMI_RS_FM<0x29, 0x09>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Defs = [HI0, LO0, HI1_EE, LO1_EE] in {
+  def PMULTH : MMI_R3<"pmulth">, MMI_FM<0x09, 0x1c>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMULTUW : MMI_R3<"pmultuw">, MMI_FM<0x29, 0x0c>,
+                ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PMULTW : MMI_R3<"pmultw">, MMI_FM<0x09, 0x0c>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  }
+  def PNOR : MMI_R3<"pnor">, MMI_FM<0x29, 0x13>,
+             ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def POR : MMI_R3<"por">, MMI_FM<0x29, 0x12>,
+            ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PPAC5 : MMI_R2<"ppac5">, MMI_RT_FM<0x08, 0x1f>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PPACB : MMI_R3<"ppacb">, MMI_FM<0x08, 0x1b>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PPACH : MMI_R3<"ppach">, MMI_FM<0x08, 0x17>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PPACW : MMI_R3<"ppacw">, MMI_FM<0x08, 0x13>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PREVH : MMI_R2<"prevh">, MMI_RT_FM<0x09, 0x1b>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PROT3W : MMI_R2<"prot3w">, MMI_RT_FM<0x09, 0x1f>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 4 bits of the shift amount are used.
+  def PSLLH : MMI_SHIFT<"psllh">, MMI_SA_FM<0x34>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 32 bits of each doubleword are shifted, the results are
+  // sign-extended to 64 bits.
+  def PSLLVW : MMI_SHIFTV<"psllvw">, MMI_FM<0x09, 0x02>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSLLW : MMI_SHIFT<"psllw">, MMI_SA_FM<0x3c>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 4 bits of the shift amount are used.
+  def PSRAH : MMI_SHIFT<"psrah">, MMI_SA_FM<0x37>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 32 bits of each doubleword are shifted, the results are
+  // sign-extended to 64 bits.
+  def PSRAVW : MMI_SHIFTV<"psravw">, MMI_FM<0x29, 0x03>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSRAW : MMI_SHIFT<"psraw">, MMI_SA_FM<0x3f>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 4 bits of the shift amount are used.
+  def PSRLH : MMI_SHIFT<"psrlh">, MMI_SA_FM<0x36>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  // Only the lower 32 bits of each doubleword are shifted, the results are
+  // sign-extended to 64 bits.
+  def PSRLVW : MMI_SHIFTV<"psrlvw">, MMI_FM<0x09, 0x03>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSRLW : MMI_SHIFT<"psrlw">, MMI_SA_FM<0x3e>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBB : MMI_R3<"psubb">, MMI_FM<0x08, 0x09>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBH : MMI_R3<"psubh">, MMI_FM<0x08, 0x05>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBSB : MMI_R3<"psubsb">, MMI_FM<0x08, 0x19>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBSH : MMI_R3<"psubsh">, MMI_FM<0x08, 0x15>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBSW : MMI_R3<"psubsw">, MMI_FM<0x08, 0x11>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBUB : MMI_R3<"psubub">, MMI_FM<0x28, 0x19>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBUH : MMI_R3<"psubuh">, MMI_FM<0x28, 0x15>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBUW : MMI_R3<"psubuw">, MMI_FM<0x28, 0x11>,
+               ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PSUBW : MMI_R3<"psubw">, MMI_FM<0x08, 0x01>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def PXOR : MMI_R3<"pxor">, MMI_FM<0x09, 0x13>,
+             ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  let Uses = [SA_EE] in
+  def QFSRV : MMI_R3<"qfsrv">, MMI_FM<0x28, 0x1b>,
+              ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
 
   // Instructions which reuse encodings of other ISAs (LQ: MSA major opcode,
-  // MADD1: CLZ, MADDU1: CLO, PLZCW: MSUB) are decoded from a separate table.
+  // SQ: SPECIAL3, MADD1: CLZ, MADDU1: CLO, PLZCW: MSUB) are decoded from a
+  // separate table.
   let DecoderNamespace = "EmotionEngine" in {
   def LQ : LoadMemory<"lq", GPR128EEOpnd, mem_simmptr, null_frag, II_LD>,
            LW_FM<0x1e>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
+  def SQ : StoreMemory<"sq", GPR128EEOpnd, mem_simmptr, null_frag, II_SD>,
+           LW_FM<0x1f>, ISA_MIPS3_NOT_32R6_64R6, ASE_EE;
 
   let Defs = [HI1_EE, LO1_EE], Uses = [HI1_EE, LO1_EE] in {
   def MADD1 : InstSE<(outs GPR32Opnd:$rd), (ins GPR32Opnd:$rs, GPR32Opnd:$rt),
