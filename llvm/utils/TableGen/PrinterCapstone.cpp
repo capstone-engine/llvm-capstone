@@ -3274,11 +3274,20 @@ std::string getArchSupplInfoXtensa(StringRef const &TargetName,
   return "{{ 0 }}";
 }
 
+static std::string getCSAccess(short Access);
+uint8_t getOpAccess(CodeGenInstruction const *CGI, std::string OperandType,
+                    bool IsOutOp);
+
 std::string getArchSupplInfo(StringRef const &TargetName,
                              CodeGenInstruction const *CGI,
                              raw_string_ostream &FormatEnum) {
   if (TargetName == "PPC") {
     return getArchSupplInfoPPC(TargetName, CGI, FormatEnum);
+  } else if (TargetName == "TRICORE" && (CGI->mayLoad || CGI->mayStore)) {
+    auto Access = getCSAccess(getOpAccess(CGI, "CS_OP_MEM", false));
+    bool Writeback = CGI->TheDef->isSubClassOf("Writeback");
+    return "{ .tricore = { " + Access +
+           (Writeback ? ", true }}" : ", false }}");
   } else if (StringRef(TargetName).upper() == "AARCH64") {
     return getArchSupplInfoAArch64(CGI);
   } else if (StringRef(TargetName).upper() == "ARM") {
