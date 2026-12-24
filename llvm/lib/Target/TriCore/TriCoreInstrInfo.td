@@ -671,7 +671,7 @@ class ISB<bits<8> op1, string asmstr>
     : SB<op1, (outs), (ins disp8imm:$disp8), asmstr # " $disp8", []>;
 
 class ISB_D15D<bits<8> op1, string asmstr>
-    : SB<op1, (outs RD:$dst), (ins disp8imm:$disp8), asmstr # " $dst, $disp8", []> {
+    : SB<op1, (outs), (ins RD:$dst, disp8imm:$disp8), asmstr # " $dst, $disp8", []> {
   bits<4> dst = 15;
 }
 
@@ -702,6 +702,9 @@ def CMOV_srr  : ISRR_RxR<0x2A, "cmov">;
 def CMOVN_src : ISRC_RxC<0xEA, "cmovn">;
 def CMOVN_srr : ISRR_RxR<0x6A, "cmovn">;
 
+// Addressing modes that update the base register.
+class Writeback;
+
 // A[b], off10, E[a] (BO)(Base + Short Offset Addressing Mode)
 class IBO_bsoAbOEa<bits<8> op1, bits<6> op2, string asmstr> 
     : BO<op1, op2, (outs), (ins RE:$s1, RA:$s2, s10imm:$off10),
@@ -731,16 +734,18 @@ multiclass mIBO_Ea<bits<8> bso1, bits<6> bso2, ///_bso
                    bits<8> pre1, bits<6> pre_c, ///_pre
                    string asmstr>{
   def _bo_bso  : IBO_bsoAbOEa<bso1, bso2, asmstr>;
-  def _bo_pos  : IBO_posAbOEa<pos1, pos_r, asmstr>;
-  def _bo_pre  : IBO_preAbOEa<pre1, pre_c, asmstr>;
+  def _bo_pos  : IBO_posAbOEa<pos1, pos_r, asmstr>, Writeback;
+  def _bo_pre  : IBO_preAbOEa<pre1, pre_c, asmstr>, Writeback;
   def _bo_r    : IBO_rPbEa<r1, r2, asmstr>;
-  def _bo_c    : IBO_cPbOEa<c1, c2, asmstr>;
+  def _bo_c    : IBO_cPbOEa<c1, c2, asmstr>, Writeback;
 }
 
+let mayLoad = 1, mayStore = 1 in {
 defm CMPSWAP_W : mIBO_Ea<0x49, 0x23, 0x69, 0x03,
                          0x69, 0x13, 0x49,0x03,
                          0x49, 0x13, "cmpswap.w">
                , Requires<[HasV161_UP]>;
+}
 
 def CRC32_B_rr  : IRR_dba<0x4B, 0x06, "crc32.b">, Requires<[HasV162_UP]>;
 def CRC32B_W_rr : IRR_dba<0x4B, 0x03, "crc32b.w">, Requires<[HasV162_UP]>;
@@ -1049,7 +1054,7 @@ multiclass mI_JnZ_<bits<8> sb, bits<8> sbr,
                    string asmstr> {
   def _sb_v110  : ISB_D15D<sbv, asmstr>, NsRequires<[HasV110]>;
   def _sbr_v110 : ISBR_b<sbrv, asmstr>, NsRequires<[HasV110]>;
-  def _T_sbrn_v110: SBRN<sbrnv, (outs RD:$dst), (ins i32imm:$n, disp4imm:$disp4), asmstr # ".t $dst, $n, $disp4", []>
+  def _T_sbrn_v110: SBRN<sbrnv, (outs), (ins RD:$dst, i32imm:$n, disp4imm:$disp4), asmstr # ".t $dst, $n, $disp4", []>
              , NsRequires<[HasV110]>{
     bits<4> dst = 15;
 }
@@ -1059,7 +1064,7 @@ multiclass mI_JnZ_<bits<8> sb, bits<8> sbr,
   def _A_brr : IBRR_1<abrr1, abrr2, asmstr # ".a">;
   def _A_sbr : ISBR_b<asbr, asmstr # ".a", RA>;
   def _T_brn : BRN<brn1, brn2, (outs), (ins RD:$s1, i32imm:$n, disp15imm:$disp15), asmstr # ".t $s1, $n, $disp15", []>;
-  def _T_sbrn: SBRN<sbrn, (outs RD:$dst), (ins i32imm:$n, disp4imm:$disp4), asmstr # ".t $dst, $n, $disp4", []>
+  def _T_sbrn: SBRN<sbrn, (outs), (ins RD:$dst, i32imm:$n, disp4imm:$disp4), asmstr # ".t $dst, $n, $disp4", []>
              , Requires<[HasV120_UP]>{
     bits<4> dst = 15;
   }
@@ -1126,11 +1131,11 @@ class IBO_RPc<bits<8> op1, bits<6> op2, string asmstr, RegisterClass dc>
       asmstr # " $d, [${s2}+c]$off10", []>;
 // A|D[a], A[b], off10 (BO)(Post-increment Addressing Mode)
 class IBO_RApos<bits<8> op1, bits<6> op2, string asmstr, RegisterClass dc>
-    : BO<op1, op2, (outs), (ins dc:$s1, RA:$s2, s10imm:$off10),
+    : BO<op1, op2, (outs dc:$s1), (ins RA:$s2, s10imm:$off10),
       asmstr # " $s1, [${s2}+]$off10", []>;
 // A|D[a], A[b], off10 (BO) (Pre-increment Addressing Mode)
 class IBO_RApre<bits<8> op1, bits<6> op2, string asmstr, RegisterClass dc>
-    : BO<op1, op2, (outs), (ins dc:$s1, RA:$s2, s10imm:$off10),
+    : BO<op1, op2, (outs dc:$s1), (ins RA:$s2, s10imm:$off10),
       asmstr # " $s1, [+${s2}]$off10", []>;
 
 
@@ -1142,10 +1147,10 @@ multiclass mI_LD_<bits<8> abs1, bits<2> abs2,   ///_abs
                     string asmstr, RegisterClass RC>{
   def _abs     : IABS_RO<abs1, abs2, asmstr, RC>;
   def _bo_bso  : IBO_RAbso<prefix1, bso2, asmstr, RC>;
-  def _bo_pos  : IBO_RApos<prefix1, pos_r, asmstr, RC>;
-  def _bo_pre  : IBO_RApre<prefix1, pre_c, asmstr, RC>;
+  def _bo_pos  : IBO_RApos<prefix1, pos_r, asmstr, RC>, Writeback;
+  def _bo_pre  : IBO_RApre<prefix1, pre_c, asmstr, RC>, Writeback;
   def _bo_r    : IBO_RPr<prefix2, pos_r, asmstr, RC>;
-  def _bo_c    : IBO_RPc<prefix2, pre_c, asmstr, RC>;
+  def _bo_c    : IBO_RPc<prefix2, pre_c, asmstr, RC>, Writeback;
 }
 
 multiclass mI_LD_2_<bits<8> slr, bits<8> slrp, bits<8> slro, bits<8> sro,
@@ -1156,6 +1161,7 @@ multiclass mI_LD_2_<bits<8> slr, bits<8> slrp, bits<8> slro, bits<8> sro,
   def _sro # posfix: ISRO_xRO<sro, asmstr, RC, RA>;
 }
 
+let mayLoad = 1 in {
 defm LD_A: mI_LD_<0x85, 0x02, 0x09, 0x29, 0x26, 0x06, 0x16, "ld.a", RA>;
 defm LD_A: mI_LD_2_<0xB8, 0x64, 0x0C, 0x28, "ld.a", RA, "_v110">, NsRequires<[HasV110]>;
 defm LD_A: mI_LD_2_<0xD4, 0xC4, 0xC8, 0xCC, "ld.a", RA>, Requires<[HasV120_UP]>;
@@ -1194,11 +1200,14 @@ def LD_W_sc  : ISC_D15A10C<0x58, "ld.w">, Requires<[HasV120_UP]>;
 def LDLCX_abs    : IABS_off18<0x15, 0x02, "ldlcx">;
 def LDLCX_bo_bso : IBO_bso<0x49, 0x24, "ldlcx">;
 
+let mayStore = 1 in {
 def LDMST_abs : IABS_OR<0xE5, 0x01, "ldmst", RE>;
 defm LDMST    : mIBO_Ea<0x49, 0x21, 0x69, 0x01, 0x69, 0x11, 0x49, 0x01, 0x49, 0x11, "ldmst">;
+}
 
 def LDUCX_abs    : IABS_off18<0x15, 0x03, "lducx">;
 def LDUCX_bo_bso : IBO_bso<0x49, 0x25, "lducx">;
+}
 
 def LEA_abs    : IABS_RO<0xC5, 0x00, "lea", RA>;
 def LEA_bo_bso : IBO_RAbso<0x49, 0x28, "lea", RA>;
@@ -1692,10 +1701,10 @@ multiclass mIBO_st<bits<8> prefix1, bits<8> prefix2,
                   bits<6> pre_c, ///_pre|_c
                   string asmstr, RegisterClass RC>{
   def _bo_bso  : IBO_bso_st<prefix1, bso2, asmstr, RC>;
-  def _bo_pos  : IBO_pos_st<prefix1, pos_r, asmstr, RC>;
-  def _bo_pre  : IBO_pre_st<prefix1, pre_c, asmstr, RC>;
+  def _bo_pos  : IBO_pos_st<prefix1, pos_r, asmstr, RC>, Writeback;
+  def _bo_pre  : IBO_pre_st<prefix1, pre_c, asmstr, RC>, Writeback;
   def _bo_r    : IBO_r_st<prefix2, pos_r, asmstr, RC>;
-  def _bo_c    : IBO_c_st<prefix2, pre_c, asmstr, RC>;
+  def _bo_c    : IBO_c_st<prefix2, pre_c, asmstr, RC>, Writeback;
 }
 
 multiclass mI_ST_<bits<8> abs1, bits<2> abs2,   ///_abs
@@ -1708,6 +1717,7 @@ multiclass mI_ST_<bits<8> abs1, bits<2> abs2,   ///_abs
   def _abs : IABS_OR<abs1, abs2, asmstr, RC>;
 }
 
+let mayStore = 1 in {
 defm ST_A  : mI_ST_<0xA5, 0x02, 0x89, 0xA9, 0x26, 0x06, 0x16, "st.a", RA>;
 defm ST_B  : mI_ST_<0x25, 0x00, 0x89, 0xA9, 0x20, 0x00, 0x10, "st.b", RD>;
 defm ST_D  : mI_ST_<0xA5, 0x01, 0x89, 0xA9, 0x25, 0x05, 0x15, "st.d", RE>;
@@ -1768,6 +1778,7 @@ def STLCX_bo_bso : IBO_bso<0x49, 0x26, "stlcx">;
 
 def STUCX_abs : IABS_off18<0x15, 0x01, "stucx">; 
 def STUCX_bo_bso : IBO_bso<0x49, 0x27, "stucx">; 
+}
 
 def SUB_rr : IRR_dab<0x0B, 0x08, "sub">;
 defm SUB : mISRR_a15a<0xA2, 0x52, 0x5A, "sub">
@@ -1805,14 +1816,14 @@ multiclass mI_SWAP_1<bits<8> prefix_bso_pos_pre, bits<8> prefix_r_c,
   def _bo_bso: BO<prefix_bso_pos_pre, bso, (outs RC:$d), (ins RA:$s1, s10imm:$off10),
                   asmstr # " [$s1]$off10, $d", []>;
   def _bo_pos: BO<prefix_bso_pos_pre, pos_r, (outs), (ins RC:$s1, RA:$s2, s10imm:$off10),
-                  asmstr # " [${s2}+]$off10, $s1", []>;
+                  asmstr # " [${s2}+]$off10, $s1", []>, Writeback;
   def _bo_pre: BO<prefix_bso_pos_pre, pre_c, (outs), (ins RC:$s1, RA:$s2, s10imm:$off10),
-                  asmstr # " [+${s2}]$off10, $s1", []>;
+                  asmstr # " [+${s2}]$off10, $s1", []>, Writeback;
 
   def _bo_r  : BO<prefix_r_c, pos_r, (outs RP:$d), (ins RC:$s1),
                   asmstr # " [${d}+r], $s1", []>;
   def _bo_c  : BO<prefix_r_c, pre_c, (outs RP:$d), (ins RC:$s1, s10imm:$off10),
-                  asmstr # " [${d}+c]$off10, $s1", []>;
+                  asmstr # " [${d}+c]$off10, $s1", []>, Writeback;
 }
 
 multiclass mI_SWAP_<bits<8> abs1, bits<2> abs2,   ///_abs
@@ -1825,6 +1836,7 @@ multiclass mI_SWAP_<bits<8> abs1, bits<2> abs2,   ///_abs
   defm "" : mI_SWAP_1<prefix_bso_pos_pre, prefix_r_c, bso, pos_r, pre_c, asmstr, RC>;
 }
 
+let mayLoad = 1, mayStore = 1 in {
 defm SWAP_A    : mI_SWAP_<0xE5, 0x02, 0x49, 0x69, 0x22, 0x02, 0x12, "swap.a">, NsRequires<[HasV110]>;
 defm SWAP_W    : mI_SWAP_<0xE5, 0x00, 0x49, 0x69, 0x20, 0x00, 0x10, "swap.w", RD>;
 def SWAP_W_bo_i: BO<0x69, 0x20, (outs RD:$d), (ins RP:$s1, s10imm:$off10),
@@ -1833,6 +1845,7 @@ def SWAP_W_bo_i: BO<0x69, 0x20, (outs RD:$d), (ins RP:$s1, s10imm:$off10),
 defm SWAPMSK_W : mI_SWAP_1<0x49, 0x69, 0x22, 0x02, 0x12, "swapmsk.w", RE>, Requires<[HasV161_UP]>;
 def SWAPMSK_W_bo_i: BO<0x69, 0x22, (outs RE:$d), (ins RP:$s1, s10imm:$off10),
                           "swapmsk.w [${s1}+i], $d", []>, Requires<[HasV161_UP]>;
+}
 
 def SYSCALL_rc : IRC_C<0xAD, 0x04, "syscall">;
 
